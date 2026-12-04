@@ -594,7 +594,14 @@ export type NotifyChannel = 'inApp' | 'push' | 'email'
  *  HSNotifyPrefs['types'] and DEFAULT_NOTIFY_PREFS) is the whole cost of a new
  *  notification category - there is no per-key settings-catalog churn. */
 export type NotifyType =
-  'release' | 'mention' | 'clubInvite' | 'reaction' | 'reply' | 'rating' | 'lateNote'
+  | 'release'
+  | 'mention'
+  | 'clubInvite'
+  | 'reaction'
+  | 'reply'
+  | 'rating'
+  | 'lateNote'
+  | 'seriesSuggest'
 
 export interface NotifyChannels {
   inApp: boolean
@@ -650,6 +657,10 @@ export interface HSNotifyPrefs {
      *  is the only way you learn about it. Spoiler-safe by construction: you
      *  have already heard that part. */
     lateNote: NotifyTypePrefs
+    /** "You seem to like this series - follow it?" after you finish several
+     *  books in a series you do not follow. In-app only by default, for the same
+     *  reason as `rating`: it is a suggestion, not news. */
+    seriesSuggest: NotifyTypePrefs
   }
   /** How many days out a followed book starts showing on the Home countdown
    *  banner. 1-30, default 14. Not a notification, but it has always been

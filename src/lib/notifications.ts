@@ -34,6 +34,8 @@ export const DEFAULT_NOTIFY_PREFS: HSNotifyPrefs = {
     // type whose quietness is the product decision, not the user's global one.
     rating: { enabled: true, channels: { inApp: true, push: false, email: false } },
     lateNote: { enabled: true },
+    // In-app only, like rating: a suggestion should wait in the tray, not buzz.
+    seriesSuggest: { enabled: true, channels: { inApp: true, push: false, email: false } },
   },
   countdownWindowDays: 14,
 }
@@ -106,6 +108,7 @@ export function normalizeNotifyPrefs(raw: unknown): HSNotifyPrefs {
   const reply = (t.reply ?? {}) as Partial<HSNotifyPrefs['types']['reply']>
   const rating = (t.rating ?? {}) as Partial<HSNotifyPrefs['types']['rating']>
   const lateNote = (t.lateNote ?? {}) as Partial<HSNotifyPrefs['types']['lateNote']>
+  const seriesSuggest = (t.seriesSuggest ?? {}) as Partial<HSNotifyPrefs['types']['seriesSuggest']>
   const reminder = Number(release.reminderDaysBefore)
   return {
     global,
@@ -146,6 +149,12 @@ export function normalizeNotifyPrefs(raw: unknown): HSNotifyPrefs {
       lateNote: {
         enabled: bool(lateNote.enabled, d.types.lateNote.enabled),
         channels: overrideOf(lateNote.channels),
+      },
+      seriesSuggest: {
+        enabled: bool(seriesSuggest.enabled, d.types.seriesSuggest.enabled),
+        // Same quiet fallback as rating, so prefs saved before this type existed
+        // do not inherit `global` and start pushing suggestions to the phone.
+        channels: overrideOf(seriesSuggest.channels) ?? d.types.seriesSuggest.channels,
       },
     },
     countdownWindowDays: clampCountdownWindow(Number(v.countdownWindowDays)),
