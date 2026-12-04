@@ -430,6 +430,9 @@ const DEFS: SettingDef[] = [
   // request them if the request backend is set up. Off = Search only covers your
   // own library. On by default; account-scoped so the choice follows you.
   { key: 'searchExternalSources', scope: 'account', type: 'boolean', default: true },
+  // Upcoming / Following page: leave out followed books with no release date yet
+  // (shown as "Date TBD"). Off by default so nothing followed silently vanishes.
+  { key: 'upcomingHideUndated', scope: 'account', type: 'boolean', default: false },
 
   // --- Sleep (account) ---
   {
