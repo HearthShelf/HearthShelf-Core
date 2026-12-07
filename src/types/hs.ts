@@ -558,6 +558,16 @@ export interface HSSubscription {
   available?: boolean
   /** When the awaited book landed in the ABS library (ms epoch), if it has. */
   availableAt?: number | null
+  /** Put the book in the user's up-next queue the moment it lands in ABS,
+   *  instead of only telling them it arrived. On a series follow this applies
+   *  to each future book of the series as it arrives. The release job appends
+   *  to the durable hand-queued list, so an Auto rebuild never drops it.
+   *  Absent/false = notify only, which is what every follow did before. */
+  autoQueue?: boolean
+  /** Set once the book has actually been queued, so a re-run of the release job
+   *  (or a later re-arrival) can never queue the same book twice - even after
+   *  the user has played it and taken it off the queue. */
+  autoQueuedAt?: number | null
   createdAt: number
 }
 
@@ -577,6 +587,14 @@ export interface HSSubscriptionCreate {
   durationMinutes?: number
   releaseDate?: string
   publicationDatetime?: string
+  /** Queue the book as soon as it lands, not just notify. See HSSubscription. */
+  autoQueue?: boolean
+}
+
+/** PATCH /hs/subscriptions/:id body. Only the fields a user can change after the
+ *  follow exists; everything else is display data the server owns. */
+export interface HSSubscriptionUpdate {
+  autoQueue?: boolean
 }
 
 /** GET /hs/subscriptions response. */
