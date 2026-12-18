@@ -597,6 +597,7 @@ export interface ABSAudioTrack {
 export interface ABSPlaybackSession {
   id: string
   libraryItemId: string
+  libraryId?: string
   displayTitle: string
   displayAuthor: string | null
   coverPath: string | null

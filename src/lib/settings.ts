@@ -79,6 +79,26 @@ export function normalizeAutoRules(stored: unknown): AutoRulePref[] {
 }
 
 // True if v is a valid queueAutoRules array: entries of { id: AutoRuleId, on }.
+/** `{ [libraryId]: rate }` with rates inside the defaultSpeed range. */
+export function isLibrarySpeeds(v: unknown): boolean {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return false
+  const entries = Object.entries(v as Record<string, unknown>)
+  if (entries.length > 100) return false
+  return entries.every(
+    ([k, r]) => k.length > 0 && k.length <= 64 && typeof r === 'number' && r >= 0.5 && r <= 3.5,
+  )
+}
+
+/** The rate a fresh book starts at: its library's own speed, else the default. */
+export function startSpeedFor(
+  librarySpeeds: Record<string, number> | null | undefined,
+  libraryId: string | null | undefined,
+  defaultSpeed: number,
+): number {
+  const r = libraryId ? librarySpeeds?.[libraryId] : undefined
+  return typeof r === 'number' && r >= 0.5 && r <= 3.5 ? r : defaultSpeed
+}
+
 function isAutoRules(v: unknown): boolean {
   if (!Array.isArray(v)) return false
   return v.every(
@@ -319,6 +339,15 @@ const DEFS: SettingDef[] = [
 
   // Default playback rate a fresh book starts at. Fractional, so not int.
   { key: 'defaultSpeed', scope: 'account', type: 'number', min: 0.5, max: 3.5, default: 1 },
+  // Per-library start speed, overriding defaultSpeed for books in that library:
+  // { [libraryId]: rate }.
+  {
+    key: 'librarySpeeds',
+    scope: 'account',
+    type: 'json',
+    validate: isLibrarySpeeds,
+    default: {},
+  },
   // Rewind a few seconds when you resume, scaled to how long you were paused, so
   // a phone call or a night's sleep doesn't drop you mid-sentence. The step sizes
   // are fixed in the client; this is the on/off. On by default - it's what every
