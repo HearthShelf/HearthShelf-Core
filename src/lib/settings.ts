@@ -639,6 +639,9 @@ const DEFS: SettingDef[] = [
     values: ['off', 'player', 'focus'],
     default: 'off',
   },
+  // Loudness boost in dB for quietly mastered books (0 = off). Device scope:
+  // how loud a book sounds depends on the phone and what it plays through.
+  { key: 'volumeBoost', scope: 'device', type: 'number', min: 0, max: 15, int: true, default: 0 },
   { key: 'carFadeSec', scope: 'device', type: 'number', min: 0, max: 120, int: true, default: 30 },
   { key: 'showAdvanced', scope: 'device', type: 'boolean', default: false },
 
