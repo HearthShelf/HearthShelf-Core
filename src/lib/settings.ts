@@ -601,6 +601,15 @@ const DEFS: SettingDef[] = [
   },
   { key: 'carMode', scope: 'device', type: 'enum', values: ['auto', 'on', 'off'], default: 'auto' },
   { key: 'carFadeEnabled', scope: 'device', type: 'boolean', default: true },
+  // Keep the phone's screen awake while playing on the player ('player'), or
+  // only in the player's Focus view ('focus'). Mobile.
+  {
+    key: 'keepScreenOn',
+    scope: 'device',
+    type: 'enum',
+    values: ['off', 'player', 'focus'],
+    default: 'off',
+  },
   { key: 'carFadeSec', scope: 'device', type: 'number', min: 0, max: 120, int: true, default: 30 },
   { key: 'showAdvanced', scope: 'device', type: 'boolean', default: false },
 
