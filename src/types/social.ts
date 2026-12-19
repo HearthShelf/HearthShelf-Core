@@ -211,6 +211,35 @@ export interface HSListeningNowBulkResponse {
   byItem: Record<string, HSListeningNowUser[]>
 }
 
+// --- Reader progress (shared) ---
+
+/** Where one person is in one book. The common shape behind every reader
+ * progress rail: club members and co-readers both carry it. */
+export interface HSReaderProgress {
+  userId: string
+  username: string
+  currentTime: number | null
+  duration: number | null
+  isFinished: boolean | null
+}
+
+// --- Co-readers ---
+// Other people partway through the same book, so two listeners on one book can
+// find each other (and start a club). Follows the reading-list sharing rules;
+// an explicit "hide my listening" also hides the person.
+
+/** Someone else partway through the book. listeningNow follows the presence
+ * rules (default off), like HSClubMember.listeningNow. */
+export interface HSCoReader extends HSReaderProgress {
+  listeningNow: boolean
+}
+
+/** GET /hs/social/co-readers?libraryItemId= - never includes the caller. */
+export interface HSCoReadersResponse {
+  available: boolean
+  readers: HSCoReader[]
+}
+
 // --- Public notes (Phase 4) ---
 // Per-book notes with server-side spoiler gating by playback position. The
 // server returns full notes only where allowed and anonymous locked stubs for
@@ -437,14 +466,9 @@ export interface ClubRecommendation {
 /** A club member with their progress in the book being viewed. Progress fields
  * (currentTime, duration, isFinished) are null when the server has no ABS db
  * mounted. */
-export interface HSClubMember {
-  userId: string
-  username: string
+export interface HSClubMember extends HSReaderProgress {
   role: 'owner' | 'member'
   joinedAt: number
-  currentTime: number | null
-  duration: number | null
-  isFinished: boolean | null
   listeningNow: boolean
   /** How far this member has read through the club's book order, for clubs
    * working a long series where members read ahead. Null when the server has no
