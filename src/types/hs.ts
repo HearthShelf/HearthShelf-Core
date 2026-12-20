@@ -475,6 +475,9 @@ export interface HSAudibleSearchResult {
   author: string
   authorAsin?: string
   narrator?: string
+  /** Audible's language name, lowercase ("english", "german"). Absent on
+   *  rosters stored before it was recorded. */
+  language?: string
   description?: string
   coverArtUrl?: string
   durationMinutes?: number

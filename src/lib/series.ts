@@ -41,9 +41,22 @@ function stripSeriesPrefix(title: string, series: string): string {
   // "A: B: C" can shed "A" and keep "B: C".
   const parts = title.split(/\s*[:–—-]\s+/)
   for (let i = parts.length - 1; i >= 1; i--) {
-    if (matchesSeries(squash(parts.slice(0, i).join(' ')))) return parts.slice(i).join(': ')
+    if (!matchesSeries(squash(parts.slice(0, i).join(' ')))) continue
+    const rest = parts.slice(i).join(': ')
+    // "1% Lifesteal (Volume 5): A LitRPG Adventure" - the part after the prefix
+    // is a marketing tagline, not the book's name, and keeping it gave the entry
+    // a title no owned copy ("1% Lifesteal, Volume 5") could ever match.
+    return isTagline(rest) ? '' : rest
   }
   return matchesSeries(squash(title)) ? '' : title
+}
+
+// A genre tagline Audible appends as a subtitle: "A LitRPG Adventure", "An Epic
+// Fantasy Novel", "The Complete Series". Never the name of the book itself.
+const TAGLINE =
+  /^(an?|the)\s.*\b(adventure|novel|saga|series|epic|story|tale|thriller|romance|fantasy|litrpg|gamelit|progression fantasy|cultivation|harem|collection|omnibus)s?$/
+function isTagline(text: string): boolean {
+  return TAGLINE.test(squash(text))
 }
 
 // Normalize a book title for cross-catalog matching. ABS and Audible format the
@@ -72,7 +85,7 @@ export function normalizeTitle(
   return squash(
     base
       .replace(/:\s.*$/, '') // drop subtitle after a colon
-      .replace(/[,\-–—]?\s*(book|volume|vol|part|#)\s*\d+(\.\d+)?\s*$/i, ''), // trailing "Book 4"
+      .replace(/[,\-–—(]?\s*(book|volume|vol|part|#)\s*\d+(\.\d+)?\)?\s*$/i, ''), // trailing "Book 4" / "(Volume 5)"
   )
 }
 
@@ -179,6 +192,23 @@ function dedupeEditions(books: readonly HSAudibleSeriesBook[], series?: string |
   }
 }
 
+// The language a series is read in: the language of the books the user owns in
+// it, or failing that the language most of its books are in. null when it
+// can't be told (no language data, or a tie), and then nothing is filtered.
+export function seriesLanguage(books: readonly HSAudibleSeriesBook[]): string | null {
+  const most = (list: readonly HSAudibleSeriesBook[]) => {
+    const counts = new Map<string, number>()
+    for (const b of list) {
+      const lang = b.language?.toLowerCase()
+      if (lang) counts.set(lang, (counts.get(lang) ?? 0) + 1)
+    }
+    const ranked = [...counts].sort((a, b) => b[1] - a[1])
+    if (!ranked.length || (ranked[1] && ranked[1][1] === ranked[0][1])) return null
+    return ranked[0][0]
+  }
+  return most(books.filter((b) => b.owned)) ?? most(books)
+}
+
 // The roster as the user should actually see it: superseded placeholders gone,
 // and anything they've explicitly ignored gone too. Every consumer of a series
 // roster should read it through this.
@@ -189,7 +219,10 @@ function dedupeEditions(books: readonly HSAudibleSeriesBook[], series?: string |
 // case-insensitive because ASIN casing varies across Audible responses.
 //
 // Re-issued editions of one book are collapsed to a single entry too
-// (dedupeEditions).
+// (dedupeEditions), and translations are dropped: Audible lists a series'
+// foreign-language editions as children of the same series ("1% Lebensraub 1",
+// the German 1% Lifesteal), which showed each translated book as a second copy
+// the user is "missing". An entry with no language is always kept.
 export function realRosterBooks(
   books: readonly HSAudibleSeriesBook[],
   ignoredAsins?: readonly string[],
@@ -203,7 +236,11 @@ export function realRosterBooks(
       !isPhantomRosterBook(b, books) &&
       !(ignored && b.asin && ignored.has(String(b.asin).toLowerCase())),
   )
-  return notIgnored.filter(dedupeEditions(notIgnored, series))
+  const language = seriesLanguage(notIgnored)
+  const sameLanguage = language
+    ? notIgnored.filter((b) => !b.language || b.language.toLowerCase() === language)
+    : notIgnored
+  return sameLanguage.filter(dedupeEditions(sameLanguage, series))
 }
 
 // A number key for a series sequence ("4", "2.5", "#4 ") -> "4"/"2.5", or '' when
