@@ -1,3 +1,4 @@
+import type { HSContactLink } from '../lib/contacts.ts'
 // Social (HearthShelf backend, /hs/social/*)
 // Cross-user data ABS won't serve to non-admins; read from ABS's database by our
 // backend. `available` is false when ABS's db isn't mapped, so the UI hides it.
@@ -161,6 +162,10 @@ export interface HSProfileResponse {
    *  `finished`, so it is empty when the reading list is private. Absent on
    *  older servers - treat a missing field as []. */
   yearsInReview?: HSYearInReview[]
+  /** Handles the target chose to show on this server ("find me elsewhere").
+   *  Cleaned by the control plane; empty when they show none here, the box
+   *  isn't linked to HearthShelf, or on older servers (treat missing as []). */
+  contacts?: HSContactLink[]
 }
 
 /** One user's relationship to a book, privacy-filtered server-side. 'finished'
