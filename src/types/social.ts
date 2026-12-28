@@ -229,12 +229,13 @@ export interface HSReaderProgress {
 }
 
 // --- Co-readers ---
-// Other people partway through the same book, so two listeners on one book can
-// find each other (and start a club). Follows the reading-list sharing rules;
-// an explicit "hide my listening" also hides the person.
+// Other people partway through the same book, or who have finished it, so two
+// listeners on one book can find each other (and start a club). Follows the
+// reading-list sharing rules; an explicit "hide my listening" also hides
+// someone still reading.
 
-/** Someone else partway through the book. listeningNow follows the presence
- * rules (default off), like HSClubMember.listeningNow. */
+/** Someone else partway through the book, or done with it. listeningNow follows
+ * the presence rules (default off), like HSClubMember.listeningNow. */
 export interface HSCoReader extends HSReaderProgress {
   listeningNow: boolean
 }

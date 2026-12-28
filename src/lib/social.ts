@@ -14,6 +14,18 @@ import type {
 } from '../types/social'
 
 /**
+ * People's names as a phrase: "Ann", "Ann and Bo", "Ann, Bo and Cy". Past `max`
+ * names the rest become a count ("Ann, Bo and 6 others"), so a book half the
+ * server has read still fits on one line.
+ */
+export function joinNames(names: string[], max = 3): string {
+  if (names.length <= 1) return names[0] ?? ''
+  if (names.length <= max) return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+  const shown = names.slice(0, max - 1)
+  return `${shown.join(', ')} and ${names.length - shown.length} others`
+}
+
+/**
  * Client-side optimistic re-gating of cached notes as the reader's position
  * advances between polls. NOT the authoritative spoiler gate - the server route
  * filter is; this only unlocks already-fetched notes locally.
