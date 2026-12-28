@@ -289,14 +289,19 @@ export interface HSFinishedBooksResponse {
 }
 
 /**
- * One finished book in the completion log (GET /hs/completions).
+ * One finished book (GET /hs/completions).
  *
- * Distinct from HSFinishedBook above, which is the import/sync record. This is
- * HearthShelf's own durable completion counter: `completions` is how many times
- * the book has been finished, which ABS cannot answer at all (it overwrites a
- * single finishedAt per user+book on a re-finish).
+ * Distinct from HSFinishedBook above, which is the import/sync record. The rows
+ * are the books the Stats numbers count, plus `completions` from HearthShelf's
+ * own durable counter: how many times the book has been finished, which ABS
+ * cannot answer at all (it overwrites a single finishedAt on a re-finish).
+ *
+ * The optional fields are absent on servers from before the list could be
+ * sorted and corrected; so are the response's `counts` and `years`.
  */
 export interface HSCompletion {
+  /** '' when the book has left the library: it still counts, but there is no
+   *  page to open. */
   libraryItemId: string
   /** ABS books.id - the key book_completions is stored under, and the only id a
    *  correction can be addressed by. The row is otherwise navigated by
@@ -309,7 +314,27 @@ export interface HSCompletion {
   completions: number
   /** ms epoch of the most recent finish, or null when ABS's date was unparseable. */
   lastFinishedAt: number | null
+  /** The year this finish counts toward. */
+  year?: number | null
+  /** Whether it is in the Stats numbers. */
+  counted?: boolean
+  /** False when ABS no longer marks it finished (the book was opened again). */
+  stillFinished?: boolean
+  /** Shared by rows that look like copies of one book, else null. */
+  duplicateGroup?: string | null
 }
+
+/** 'counted' is what Stats counts; 'duplicates' looks counted twice;
+ *  'uncounted' was set aside, or is no longer marked finished. */
+export type HSCompletionView = 'counted' | 'duplicates' | 'uncounted'
+export type HSCompletionSort = 'finished' | 'title' | 'author' | 'length'
+
+/** PATCH /hs/completions: one correction. */
+export type HSCompletionFixRequest = { mediaItemId: string } & (
+  | { action: 'count' | 'uncount' | 'unfinish' | 'refinish' }
+  | { action: 'setDate'; finishedAt?: number }
+  | { completions: number }
+)
 
 /**
  * GET /hs/completions response.
@@ -320,8 +345,13 @@ export interface HSCompletion {
  */
 export interface HSCompletionsResponse {
   available: boolean
+  /** Rows in this view, across all pages. */
   total: number
   rows: HSCompletion[]
+  /** `duplicates` is how many extra copies are being counted. */
+  counts?: { counted: number; duplicates: number; uncounted: number }
+  /** Counted finishes per year, newest year first. */
+  years?: { year: number; count: number }[]
 }
 
 /** A raw Goodreads CSV row for matching/import. Only title/author/isbn are used. */
