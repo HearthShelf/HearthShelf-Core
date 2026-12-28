@@ -13,6 +13,9 @@ export interface FilterGroup {
   id: string
   label: string
   values: (items: ABSLibraryItem[]) => string[]
+  /** The values one book matches, for counting books per value. Only set where
+   *  that differs from `values([item])`. */
+  valuesOf?: (item: ABSLibraryItem) => string[]
 }
 
 const uniqSorted = (vals: Iterable<string>) =>
@@ -23,6 +26,17 @@ const splitNames = (raw: string | null | undefined): string[] =>
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean)
+
+const HAS_EBOOK = 'Has ebook'
+const NO_EBOOK = 'No ebook'
+
+/** The book's ebook format as shown to people ("EPUB", "PDF"), or null when it
+ *  has no ebook. Lists carry a flat `ebookFormat`; the item detail carries the
+ *  whole file. */
+export function ebookFormatOf(item: ABSLibraryItem): string | null {
+  const format = item.media.ebookFormat ?? item.media.ebookFile?.ebookFormat
+  return format ? format.toUpperCase() : null
+}
 
 // Categories derived from real ABS metadata. Each values() reads the loaded
 // items so the menu only offers filters that actually match something.
@@ -56,6 +70,18 @@ export const FILTER_GROUPS: FilterGroup[] = [
     label: 'Series',
     values: (items) =>
       uniqSorted(items.map((i) => i.media.metadata.seriesName ?? '').filter(Boolean)),
+  },
+  {
+    id: 'ebook',
+    label: 'Ebook',
+    values: (items) => {
+      const formats = uniqSorted(items.map((i) => ebookFormatOf(i) ?? ''))
+      return formats.length ? [HAS_EBOOK, ...formats, NO_EBOOK] : []
+    },
+    valuesOf: (item) => {
+      const format = ebookFormatOf(item)
+      return format ? [HAS_EBOOK, format] : [NO_EBOOK]
+    },
   },
   {
     id: 'decade',
@@ -157,6 +183,13 @@ export function applyLibraryFilter(
       return items.filter((b) => splitNames(b.media.metadata.narratorName ?? '').includes(val))
     case 'series':
       return items.filter((b) => b.media.metadata.seriesName === val)
+    case 'ebook':
+      return items.filter((b) => {
+        const format = ebookFormatOf(b)
+        if (val === HAS_EBOOK) return format !== null
+        if (val === NO_EBOOK) return format === null
+        return format === val
+      })
     case 'decade':
       return items.filter((b) => {
         const y = Number(b.media.metadata.publishedYear)
