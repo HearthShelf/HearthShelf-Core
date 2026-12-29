@@ -7,6 +7,7 @@
 // Node ESM; bundlers accept .ts too. No React, no DOM - identical on web and RN.
 
 export * from './types/index.ts'
+export * from './types/plugins.ts'
 export * from './lib/absEndpoints.ts'
 export * from './lib/admin.ts'
 export * from './lib/adminUsers.ts'
@@ -54,3 +55,4 @@ export * from './lib/rmab.ts'
 export * from './lib/duplicates.ts'
 export * from './lib/share.ts'
 export * from './lib/contacts.ts'
+export * from './lib/plugins.ts'
