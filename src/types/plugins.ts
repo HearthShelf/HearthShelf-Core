@@ -34,10 +34,21 @@ export interface HSPluginChoices {
   hours: { from: string; to: string } | null
 }
 
+export type HSAudioTextDevice = 'cpu' | 'gpu'
+
+/** The server's NVIDIA graphics card, as far as Audio to text is concerned. */
+export interface HSGraphicsCard {
+  name: string
+  /** Why it cannot be used right now, or null when it can. */
+  problem: 'driver' | 'too_small' | 'busy' | 'failed' | null
+}
+
 /** How an admin wants Audio to text to work. Books an admin asks for by hand do not
  *  wait for the hours. */
 export interface HSAudioTextSettings extends HSPluginChoices {
   atOnce: number
+  /** What does the work. `auto` is the graphics card when there is a usable one. */
+  device: 'auto' | HSAudioTextDevice
   /** Delete the ebook we made once the library has a real EPUB for that book. */
   replace: boolean
 }
@@ -57,6 +68,10 @@ export interface HSBookTotals {
 
 export interface HSAudioTextStatus {
   settings: HSAudioTextSettings
+  /** What does the work with these settings. Missing on servers without the choice. */
+  device?: HSAudioTextDevice
+  /** Null when the server sees no NVIDIA card. */
+  card?: HSGraphicsCard | null
   /** The most books this server has the memory and processor for at once. */
   maxAtOnce: number
   /** Convert all was pressed and is not finished. */

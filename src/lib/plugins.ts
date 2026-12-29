@@ -157,6 +157,7 @@ export const AUDIO_TEXT_DEFAULTS: HSAudioTextSettings = {
   all: false,
   hours: null,
   atOnce: 1,
+  device: 'auto',
   replace: true,
 }
 
@@ -196,6 +197,7 @@ export function applyAudioTextSettings(
   const p = fieldsOf(patch)
   const next = applyChoices(current, p)
   if (typeof p.replace === 'boolean') next.replace = p.replace
+  if (p.device === 'auto' || p.device === 'cpu' || p.device === 'gpu') next.device = p.device
   if (typeof p.atOnce === 'number' && Number.isInteger(p.atOnce)) {
     next.atOnce = Math.min(AUDIO_TEXT_MOST_AT_ONCE, Math.max(1, p.atOnce))
   }
@@ -252,6 +254,39 @@ export function audioTextTimeText(
   if (settings.hours && days > 1) return 'about 2 days'
   return work < 1 ? 'less than an hour' : `about ${count(Math.round(work), 'hour')}`
 }
+
+const CARD_PROBLEMS = {
+  driver: 'its driver is too old',
+  too_small: 'it has too little memory',
+  busy: 'other programs are using most of its memory',
+  failed: 'it did not work last time. It is tried again within the hour',
+}
+
+/** One line about what does the work, and why. */
+export function audioTextDeviceText({
+  settings,
+  device,
+  card,
+}: Pick<HSAudioTextStatus, 'settings' | 'device' | 'card'>): string {
+  if (device === 'gpu' && card && !card.problem) {
+    return `Using the ${card.name}, one book at a time. Many times faster than the processor.`
+  }
+  if (settings.device === 'cpu') {
+    return card
+      ? `Using the processor. This server also has a ${card.name}.`
+      : 'Using the processor.'
+  }
+  const why = card
+    ? `The ${card.name} cannot be used right now: ${CARD_PROBLEMS[card.problem ?? 'failed']}.`
+    : 'No NVIDIA graphics card was found. HearthShelf has to be given access to it.'
+  return settings.device === 'gpu'
+    ? `${why} Books wait until it can.`
+    : `${why} Using the processor.`
+}
+
+/** "703 MB" or "3.0 GB", for what a plugin downloads. */
+export const pluginSizeText = (bytes: number) =>
+  bytes < 1e9 ? `${Math.round(bytes / 1e6)} MB` : `${(bytes / 1e9).toFixed(1)} GB`
 
 /** What a plugin is up to while it is not working on a book. */
 export function pluginIdleText(status: HSAudioTextStatus | HSReadAlongStatus): string | null {
