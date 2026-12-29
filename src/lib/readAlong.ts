@@ -52,3 +52,11 @@ export const READ_ALONG_COLORS = {
   light: 'rgba(240,150,60,0.32)',
   paper: 'rgba(206,112,40,0.28)',
 } as const
+
+/** The books that can follow their audio (GET /hs/readalong). */
+export interface HSReadAlongBooks {
+  items: string[]
+}
+
+/** Marks a book that can follow its audio, in every app and on every theme. */
+export const READ_ALONG_GOLD = '#e9b949'
