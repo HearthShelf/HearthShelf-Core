@@ -9,13 +9,17 @@ export interface ItemProgress {
 }
 export type ProgressLookup = (itemId: string) => ItemProgress | undefined
 
+/** Item ids of the books whose ebook can follow the audio. Not on the item
+ *  itself, so clients pass the server's list in. */
+export type FollowsAudio = ReadonlySet<string>
+
 export interface FilterGroup {
   id: string
   label: string
-  values: (items: ABSLibraryItem[]) => string[]
+  values: (items: ABSLibraryItem[], followsAudio?: FollowsAudio) => string[]
   /** The values one book matches, for counting books per value. Only set where
    *  that differs from `values([item])`. */
-  valuesOf?: (item: ABSLibraryItem) => string[]
+  valuesOf?: (item: ABSLibraryItem, followsAudio?: FollowsAudio) => string[]
 }
 
 const uniqSorted = (vals: Iterable<string>) =>
@@ -29,6 +33,10 @@ const splitNames = (raw: string | null | undefined): string[] =>
 
 const HAS_EBOOK = 'Has ebook'
 const NO_EBOOK = 'No ebook'
+const READ_ALONG = 'Read along'
+// Books with an ebook that does not follow the audio; books with no ebook at all
+// are NO_EBOOK's.
+const NO_READ_ALONG = 'No read along'
 
 /** The book's ebook format as shown to people ("EPUB", "PDF"), or null when it
  *  has no ebook. Lists carry a flat `ebookFormat`; the item detail carries the
@@ -74,13 +82,18 @@ export const FILTER_GROUPS: FilterGroup[] = [
   {
     id: 'ebook',
     label: 'Ebook',
-    values: (items) => {
+    values: (items, followsAudio) => {
       const formats = uniqSorted(items.map((i) => ebookFormatOf(i) ?? ''))
-      return formats.length ? [HAS_EBOOK, ...formats, NO_EBOOK] : []
+      if (!formats.length) return []
+      const readAlong = items.some((i) => ebookFormatOf(i) && followsAudio?.has(i.id))
+        ? [READ_ALONG, NO_READ_ALONG]
+        : []
+      return [HAS_EBOOK, ...readAlong, ...formats, NO_EBOOK]
     },
-    valuesOf: (item) => {
+    valuesOf: (item, followsAudio) => {
       const format = ebookFormatOf(item)
-      return format ? [HAS_EBOOK, format] : [NO_EBOOK]
+      if (!format) return [NO_EBOOK]
+      return [HAS_EBOOK, followsAudio?.has(item.id) ? READ_ALONG : NO_READ_ALONG, format]
     },
   },
   {
@@ -158,10 +171,11 @@ export function applyLibraryFilters(
   items: ABSLibraryItem[],
   filters: string[],
   progressOf: ProgressLookup,
+  followsAudio?: FollowsAudio,
 ): ABSLibraryItem[] {
   return filters
     .filter((f) => f && f !== 'all')
-    .reduce((acc, f) => applyLibraryFilter(acc, f, progressOf), items)
+    .reduce((acc, f) => applyLibraryFilter(acc, f, progressOf, followsAudio), items)
 }
 
 // Apply a "group|value" (or flag / "all") filter to the item list.
@@ -169,6 +183,7 @@ export function applyLibraryFilter(
   items: ABSLibraryItem[],
   f: string,
   progressOf: ProgressLookup,
+  followsAudio?: FollowsAudio,
 ): ABSLibraryItem[] {
   if (f === 'all') return items
   if (f === 'explicit') return items.filter((b) => b.media.metadata.explicit)
@@ -188,6 +203,8 @@ export function applyLibraryFilter(
         const format = ebookFormatOf(b)
         if (val === HAS_EBOOK) return format !== null
         if (val === NO_EBOOK) return format === null
+        if (val === READ_ALONG) return format !== null && !!followsAudio?.has(b.id)
+        if (val === NO_READ_ALONG) return format !== null && !followsAudio?.has(b.id)
         return format === val
       })
     case 'decade':
