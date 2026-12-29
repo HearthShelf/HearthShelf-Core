@@ -290,8 +290,16 @@ export interface ABSBookMediaDetail extends Omit<
   chapters: ABSChapter[]
 }
 
+/** One file in an item's folder, whatever it is. */
+export interface ABSLibraryFile {
+  ino: string
+  fileType: string
+  metadata: { filename: string; ext: string; size: number }
+}
+
 export interface ABSLibraryItemDetail extends Omit<ABSLibraryItem, 'media'> {
   media: ABSBookMediaDetail
+  libraryFiles?: ABSLibraryFile[]
 }
 
 // A series membership as ABS's media PATCH accepts it. Matching is by NAME -
