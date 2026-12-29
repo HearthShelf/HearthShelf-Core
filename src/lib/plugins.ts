@@ -1,6 +1,10 @@
 // What plugins are called and how they are described, the same in every app.
 
 import type {
+  HSAudioTextSettings,
+  HSAudioTextStatus,
+  HSBookTotals,
+  HSPluginBook,
   HSPluginId,
   HSPluginProgress,
   HSPluginStatus,
@@ -38,9 +42,9 @@ export const PLUGIN_ABOUT: Record<HSPluginId, PluginAbout> = {
     icon: 'edit_note',
     what: 'Makes an ebook for audiobooks that do not have one, by listening to them. Some names will be spelled wrong.',
     adding:
-      "It starts with books people listened to in the last month. For any other book, use Make an ebook on the book's page. Each ebook is saved as a new file next to the audiobook. A long book can take an hour or more.",
+      'It starts with books people listened to in the last month, and you can choose more once it is added. Each ebook is saved as a new file next to the audiobook. A long book can take an hour or more.',
     readyNote:
-      "For any other book, use Make an ebook on the book's page. Add Read with audio as well to have the words light up as they are read.",
+      "To do one book now, use Make an ebook on the book's page. Add Read with audio as well to have the words light up as they are read.",
     removing: 'No new ebooks will be made. The ones already in your library stay there.',
     program: {
       name: 'sherpa-onnx',
@@ -109,4 +113,95 @@ export function writtenBookLabel({ status, percent }: HSWrittenBookStatus): stri
   if (status === 'asked') return 'Ebook is waiting its turn'
   if (status === 'working') return `Making an ebook${percent != null ? ` ${percent}%` : ''}`
   return 'Make an ebook'
+}
+
+/** One line for a book among several being worked on. */
+export const pluginBookText = (book: HSPluginBook) =>
+  `${STEPS[book.step]}${book.percent != null ? `, ${book.percent}%` : ''}`
+
+// --- Audio to text settings ---------------------------------------------------
+
+export const AUDIO_TEXT_MOST_AT_ONCE = 4
+
+export const AUDIO_TEXT_DEFAULTS: HSAudioTextSettings = {
+  listening: true,
+  future: false,
+  all: false,
+  hours: null,
+  atOnce: 1,
+  replace: true,
+}
+
+const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/
+
+/** `current` with whatever in `patch` is usable. Anything else is ignored. */
+export function applyAudioTextSettings(
+  current: HSAudioTextSettings,
+  patch: unknown,
+): HSAudioTextSettings {
+  const next = { ...current }
+  if (typeof patch !== 'object' || patch === null) return next
+  const p = patch as Record<string, unknown>
+  for (const key of ['listening', 'future', 'all', 'replace'] as const) {
+    if (typeof p[key] === 'boolean') next[key] = p[key]
+  }
+  if (typeof p.atOnce === 'number' && Number.isInteger(p.atOnce)) {
+    next.atOnce = Math.min(AUDIO_TEXT_MOST_AT_ONCE, Math.max(1, p.atOnce))
+  }
+  if (p.hours === null) next.hours = null
+  else if (typeof p.hours === 'object') {
+    const { from, to } = p.hours as Record<string, unknown>
+    if (typeof from === 'string' && typeof to === 'string' && CLOCK.test(from) && CLOCK.test(to)) {
+      next.hours = { from, to }
+    }
+  }
+  return next
+}
+
+const minutes = (clock: string) => Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3))
+
+/** Minutes a day the hours allow. The same time twice means all day. */
+const openMinutes = (hours: HSAudioTextSettings['hours']) =>
+  hours ? (minutes(hours.to) - minutes(hours.from) + 1440) % 1440 || 1440 : 1440
+
+/** Whether work may go on at `now` ("HH:MM"). Hours can run past midnight. */
+export function withinHours(hours: HSAudioTextSettings['hours'], now: string): boolean {
+  if (!hours) return true
+  return (minutes(now) - minutes(hours.from) + 1440) % 1440 < openMinutes(hours)
+}
+
+/** Minutes from `now` until work may start. 0 when it already may. */
+export function minutesUntilOpen(hours: HSAudioTextSettings['hours'], now: string): number {
+  if (!hours || withinHours(hours, now)) return 0
+  return (minutes(hours.from) - minutes(now) + 1440) % 1440
+}
+
+const count = (n: number, one: string) => `${n.toLocaleString('en-US')} ${one}${n === 1 ? '' : 's'}`
+
+/** "412 books, 3,900 hours of audio". */
+export const bookTotalsText = ({ books: n, hours }: HSBookTotals) =>
+  `${count(n, 'book')}, ${count(Math.max(1, Math.round(hours)), 'hour')} of audio`
+
+/** Roughly how long that much audio takes with these settings, or null before the
+ *  server has been timed. */
+export function audioTextTimeText(
+  totals: HSBookTotals,
+  { speed, settings }: Pick<HSAudioTextStatus, 'speed' | 'settings'>,
+): string | null {
+  if (!speed || !totals.books) return null
+  const work = totals.hours / speed
+  const days = work / (openMinutes(settings.hours) / 60)
+  if (days >= 1.5) return `about ${count(Math.round(days), 'day')}`
+  if (settings.hours && days > 1) return 'about 2 days'
+  return work < 1 ? 'less than an hour' : `about ${count(Math.round(work), 'hour')}`
+}
+
+/** What Audio to text is up to while it is not working on a book. */
+export function audioTextIdleText(status: HSAudioTextStatus): string | null {
+  if (!status.waiting) return null
+  if (!status.waiting.books) return 'Nothing waiting.'
+  const { hours } = status.settings
+  const waiting = `${bookTotalsText(status.waiting)} waiting.`
+  if (hours && !withinHours(hours, status.serverTime)) return `${waiting} Starts at ${hours.from}.`
+  return waiting
 }
