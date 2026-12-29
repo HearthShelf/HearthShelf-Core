@@ -22,20 +22,31 @@ export interface HSPluginProgress {
   books?: HSPluginBook[]
 }
 
-/** How an admin wants Audio to text to work. */
-export interface HSAudioTextSettings {
+/** Which books a plugin works on by itself, and when. */
+export interface HSPluginChoices {
   /** Books someone has listened to lately. */
   listening: boolean
   /** Books added after this was turned on. */
   future: boolean
-  /** Every audiobook without an ebook, now and later. */
+  /** Every book it can do, now and later. */
   all: boolean
-  /** Only work between these times (server time, "HH:MM"), or null for any time.
-   *  Books an admin asks for by hand do not wait. */
+  /** Only work between these times (server time, "HH:MM"), or null for any time. */
   hours: { from: string; to: string } | null
+}
+
+/** How an admin wants Audio to text to work. Books an admin asks for by hand do not
+ *  wait for the hours. */
+export interface HSAudioTextSettings extends HSPluginChoices {
   atOnce: number
   /** Delete the ebook we made once the library has a real EPUB for that book. */
   replace: boolean
+}
+
+/** How much of the server's processor a plugin may use. */
+export type HSProcessorShare = 'quarter' | 'half' | 'all'
+
+export interface HSReadAlongSettings extends HSPluginChoices {
+  processor: HSProcessorShare
 }
 
 export interface HSBookTotals {
@@ -75,6 +86,16 @@ export interface HSPluginStatus {
   failed: { id: string; title: string; reason: string }[]
   /** Only for Audio to text, and only from servers that have these settings. */
   audioText?: HSAudioTextStatus
+  /** The same for Read with audio. */
+  readAlong?: HSReadAlongStatus
+}
+
+export interface HSReadAlongStatus {
+  settings: HSReadAlongSettings
+  /** What the settings above still leave to do. Null while it is being counted. */
+  waiting: HSBookTotals | null
+  /** The time on the server now, "HH:MM". */
+  serverTime: string
 }
 
 export interface HSPluginsResponse {

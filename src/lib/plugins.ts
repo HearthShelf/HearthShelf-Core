@@ -5,9 +5,12 @@ import type {
   HSAudioTextStatus,
   HSBookTotals,
   HSPluginBook,
+  HSPluginChoices,
   HSPluginId,
   HSPluginProgress,
   HSPluginStatus,
+  HSReadAlongSettings,
+  HSReadAlongStatus,
   HSWrittenBookStatus,
 } from '../types/plugins.ts'
 
@@ -28,7 +31,7 @@ export const PLUGIN_ABOUT: Record<HSPluginId, PluginAbout> = {
     icon: 'auto_stories',
     what: 'Follow the words on the page as the narrator reads them. For books that have both an EPUB and an audiobook.',
     adding:
-      'It works through your library in the background, starting with books people are reading now. Your book files are never changed.',
+      'It works through your library in the background, starting with books people are reading now. You can narrow that down once it is added. Your book files are never changed.',
     readyNote: 'Open one in the reader while it plays. New books are picked up within the hour.',
     removing: 'New books will no longer be matched. Books that are already done keep working.',
     program: {
@@ -119,7 +122,7 @@ export function writtenBookLabel({ status, percent }: HSWrittenBookStatus): stri
 export const pluginBookText = (book: HSPluginBook) =>
   `${STEPS[book.step]}${book.percent != null ? `, ${book.percent}%` : ''}`
 
-// --- Audio to text settings ---------------------------------------------------
+// --- settings -----------------------------------------------------------------
 
 export const AUDIO_TEXT_MOST_AT_ONCE = 4
 
@@ -132,21 +135,23 @@ export const AUDIO_TEXT_DEFAULTS: HSAudioTextSettings = {
   replace: true,
 }
 
+export const READ_ALONG_DEFAULTS: HSReadAlongSettings = {
+  listening: true,
+  future: true,
+  all: true,
+  hours: null,
+  processor: 'all',
+}
+
 const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/
 
-/** `current` with whatever in `patch` is usable. Anything else is ignored. */
-export function applyAudioTextSettings(
-  current: HSAudioTextSettings,
-  patch: unknown,
-): HSAudioTextSettings {
+const fieldsOf = (patch: unknown) =>
+  (typeof patch === 'object' && patch !== null ? patch : {}) as Record<string, unknown>
+
+function applyChoices<T extends HSPluginChoices>(current: T, p: Record<string, unknown>): T {
   const next = { ...current }
-  if (typeof patch !== 'object' || patch === null) return next
-  const p = patch as Record<string, unknown>
-  for (const key of ['listening', 'future', 'all', 'replace'] as const) {
+  for (const key of ['listening', 'future', 'all'] as const) {
     if (typeof p[key] === 'boolean') next[key] = p[key]
-  }
-  if (typeof p.atOnce === 'number' && Number.isInteger(p.atOnce)) {
-    next.atOnce = Math.min(AUDIO_TEXT_MOST_AT_ONCE, Math.max(1, p.atOnce))
   }
   if (p.hours === null) next.hours = null
   else if (typeof p.hours === 'object') {
@@ -154,6 +159,33 @@ export function applyAudioTextSettings(
     if (typeof from === 'string' && typeof to === 'string' && CLOCK.test(from) && CLOCK.test(to)) {
       next.hours = { from, to }
     }
+  }
+  return next
+}
+
+/** `current` with whatever in `patch` is usable. Anything else is ignored. */
+export function applyAudioTextSettings(
+  current: HSAudioTextSettings,
+  patch: unknown,
+): HSAudioTextSettings {
+  const p = fieldsOf(patch)
+  const next = applyChoices(current, p)
+  if (typeof p.replace === 'boolean') next.replace = p.replace
+  if (typeof p.atOnce === 'number' && Number.isInteger(p.atOnce)) {
+    next.atOnce = Math.min(AUDIO_TEXT_MOST_AT_ONCE, Math.max(1, p.atOnce))
+  }
+  return next
+}
+
+/** The same for Read with audio. */
+export function applyReadAlongSettings(
+  current: HSReadAlongSettings,
+  patch: unknown,
+): HSReadAlongSettings {
+  const p = fieldsOf(patch)
+  const next = applyChoices(current, p)
+  if (p.processor === 'quarter' || p.processor === 'half' || p.processor === 'all') {
+    next.processor = p.processor
   }
   return next
 }
@@ -196,8 +228,8 @@ export function audioTextTimeText(
   return work < 1 ? 'less than an hour' : `about ${count(Math.round(work), 'hour')}`
 }
 
-/** What Audio to text is up to while it is not working on a book. */
-export function audioTextIdleText(status: HSAudioTextStatus): string | null {
+/** What a plugin is up to while it is not working on a book. */
+export function pluginIdleText(status: HSAudioTextStatus | HSReadAlongStatus): string | null {
   if (!status.waiting) return null
   if (!status.waiting.books) return 'Nothing waiting.'
   const { hours } = status.settings
