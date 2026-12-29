@@ -6,6 +6,7 @@ import type {
   HSBookTotals,
   HSPluginBook,
   HSPluginChoices,
+  HSPluginEvent,
   HSPluginId,
   HSPluginProgress,
   HSPluginStatus,
@@ -100,6 +101,30 @@ const BOOK_FAILURES: Record<string, string> = {
 /** Why a plugin could not do a book. */
 export const pluginFailureText = (reason: string | null) =>
   BOOK_FAILURES[reason ?? ''] ?? 'Something went wrong while working on it'
+
+const took = (minutes: number | undefined) => {
+  if (minutes === undefined) return ''
+  if (minutes < 1) return ' in under a minute'
+  if (minutes < 90) return ` in ${count(Math.round(minutes), 'minute')}`
+  return ` in ${count(Math.round(minutes / 6) / 10, 'hour')}`
+}
+
+/** What happened to a book, for a plugin's history. */
+export function pluginEventText(plugin: HSPluginId, event: HSPluginEvent): string {
+  const upTo = event.percent !== undefined ? ` at ${event.percent}%` : ''
+  switch (event.what) {
+    case 'ready':
+      return `${plugin === 'audio-text' ? 'Ebook written' : 'Ready to read along'}${took(event.minutes)}`
+    case 'failed':
+      return pluginFailureText(event.reason ?? null)
+    case 'paused':
+      return `Paused${upTo}. Goes on from there`
+    case 'interrupted':
+      return `Interrupted by a restart${upTo}`
+    case 'replaced':
+      return 'The real ebook arrived and took its place'
+  }
+}
 
 const ACTION_ERRORS: Record<string, string> = {
   no_library_access:

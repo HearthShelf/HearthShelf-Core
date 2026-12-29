@@ -98,6 +98,26 @@ export interface HSReadAlongStatus {
   serverTime: string
 }
 
+/** Something a plugin did with a book (GET /hs/plugins/:id/history). */
+export interface HSPluginEvent {
+  /** Milliseconds, or null for books done before there was a history. */
+  at: number | null
+  id: string
+  title: string
+  what: 'ready' | 'failed' | 'paused' | 'interrupted' | 'replaced'
+  /** How long it worked on the book this time. */
+  minutes?: number
+  /** For `failed`. */
+  reason?: string
+  /** For `paused` and `interrupted`: how far it had got. */
+  percent?: number
+}
+
+export interface HSPluginHistory {
+  /** Newest first. */
+  events: HSPluginEvent[]
+}
+
 export interface HSPluginsResponse {
   plugins: HSPluginStatus[]
 }
