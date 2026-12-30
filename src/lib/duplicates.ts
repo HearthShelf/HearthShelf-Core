@@ -234,6 +234,38 @@ export function isDuplicateId(index: DuplicateIndex | null | undefined, id: stri
   return resolveKeeperId(index, id) !== id
 }
 
+function asinOf(item: unknown): string {
+  const asin = (item as { media?: { metadata?: { asin?: unknown } } }).media?.metadata?.asin
+  return typeof asin === 'string' ? asin.trim().toUpperCase() : ''
+}
+
+/**
+ * Ids of missing entries whose book is in the same list as a working copy with
+ * the same ASIN: the folder was replaced by a new one, and the server kept the
+ * old row. Only for hiding tiles. These are NOT duplicates in the sense of
+ * findDuplicateItems (two folders, not one), so they are never offered to
+ * planDuplicateCleanup and downloads are never moved between them.
+ */
+function replacedItemIds(items: readonly { id: string }[]): Set<string> {
+  const keyOf = (item: { id: string }): string => {
+    const asin = asinOf(item)
+    const libraryId = (item as Partial<DuplicateCandidate>).libraryId
+    return asin && libraryId ? `${libraryId}\u0000${asin}` : ''
+  }
+  const working = new Set<string>()
+  for (const item of items) {
+    if (isHealthy(item as DuplicateCandidate)) working.add(keyOf(item))
+  }
+  const replaced = new Set<string>()
+  for (const item of items) {
+    const key = keyOf(item)
+    if (key && (item as Partial<DuplicateCandidate>).isMissing && working.has(key)) {
+      replaced.add(item.id)
+    }
+  }
+  return replaced
+}
+
 /**
  * Drop duplicate tiles from a list, keeping list order. A duplicate is hidden
  * when its keeper is in the same list. When only duplicates of a book are in the
@@ -242,12 +274,15 @@ export function isDuplicateId(index: DuplicateIndex | null | undefined, id: stri
  * never hidden entirely - opening it should go through resolveKeeperId.
  *
  * Duplicates are recognized from `index` and, for items that carry path/ino,
- * from the list itself.
+ * from the list itself. A missing entry is also hidden when a working copy with
+ * the same ASIN is in the list (see replacedItemIds).
  */
 export function hideDuplicateItems<T extends { id: string }>(
-  items: readonly T[],
+  allItems: readonly T[],
   index?: DuplicateIndex | null,
 ): T[] {
+  const replaced = replacedItemIds(allItems)
+  const items = replaced.size ? allItems.filter((item) => !replaced.has(item.id)) : allItems
   const candidates = items.filter(
     (item): item is T & DuplicateCandidate =>
       typeof (item as Partial<DuplicateCandidate>).libraryId === 'string' &&
